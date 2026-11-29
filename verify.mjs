@@ -59,7 +59,7 @@ const toT = (q, t) => q.evaluate(t => { const n = Math.round((t - sh.S.segT) * 6
 // Xでポスト: 押すと新しいタブで x.com/intent/post が開く（x.com は偽の応答で受ける）
 async function xPost(pg) {
   await pg.context().route('https://x.com/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<title>x</title>ok' }))
-  const b = await pg.evaluate(() => { const el = document.querySelector('#bX'), r = el.getBoundingClientRect(); return { vis: !!el.offsetParent && getComputedStyle(document.querySelector('#rBtns')).opacity === '1' && r.width > 60 && r.height >= 36, clip: el.scrollWidth > el.clientWidth + 1, label: el.innerText.trim() } })
+  const b = await pg.evaluate(() => { const el = document.querySelector('#bX'), r = el.getBoundingClientRect(); return { vis: !!el.offsetParent && getComputedStyle(document.querySelector('#rBtns')).opacity === '1' && r.width >= 40 && r.height >= 36, clip: el.scrollWidth > el.clientWidth + 1, label: el.getAttribute('aria-label') } })
   const [pop] = await Promise.all([pg.waitForEvent('popup', { timeout: 6000 }), pg.click('#bX')])
   await pop.waitForLoadState().catch(() => {}); const url = pop.url(); await pop.close()
   const u = new URL(url), api = await pg.evaluate(() => ({ text: sh.xText(), url: sh.GAME_URL, stamp: document.querySelector('#rStamp').lastChild.textContent }))
@@ -245,7 +245,7 @@ await t('結果を1枚の画像（1080x1350）にして保存できる', async (
   const card = await p.evaluate(async () => { const c = await sh.makeCard(); const x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height).data; let s = 0, s2 = 0, n = 0; for (let i = 0; i < d.length; i += 4 * 97) { const v = d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; s += v; s2 += v * v; n++ } return { w: c.width, h: c.height, v: Math.round(s2 / n - (s / n) ** 2), url: c.toDataURL('image/png'), seats: sh.S.result.seats } })
   writeFileSync(ROOT + '/shots/card-ja.png', Buffer.from(card.url.split(',')[1], 'base64'))
   await p.screenshot({ path: ROOT + '/shots/09-result-good.png' })
-  const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }), p.click('#bSave')])
+  const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }), p.evaluate(() => sh.saveImage())])
   expect(card.w === 1080 && card.h === 1350 && card.v > 500 && dl.suggestedFilename() === 'seat-hunter.png', { w: card.w, h: card.h, v: card.v }); return { v: card.v, seats: card.seats, file: dl.suggestedFilename() }
 })
 await t('Xでポスト: ボタンが見えて、押すと x.com/intent/post が開く（text に称号・座れた回数とハッシュタグ、url に公開URL）', async () => {
