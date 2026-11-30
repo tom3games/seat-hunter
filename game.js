@@ -695,7 +695,7 @@ function applyLang() {
   document.documentElement.lang = S.lang
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = T(el.dataset.t)
   $('#bLang').textContent = S.lang === 'ja' ? 'EN' : 'JA'
-  $('#bX').setAttribute('aria-label', T('post')); $('#bTitle').setAttribute('aria-label', T('toTitle'))
+  $('#bX').setAttribute('aria-label', T('post'))
   $('#ctrlLine').textContent = isTouch ? T('ctrlTouch') : T('ctrlPc')
   $('#tutTxt').textContent = isTouch ? T('tutTouch') : T('tutPc')
   $('#hSeatsL').textContent = T('seated'); $('#hStandL').textContent = T('standing') + (S.lang === 'ja' ? '' : '')
@@ -1091,7 +1091,6 @@ $('#bHow').onclick = () => { Snd.sfx('tap'); S.view = 'how'; show('vHow') }
 $('#bHowBack').onclick = () => { Snd.sfx('tap'); goTitle() }
 $('#bHowGo').onclick = startFromUI
 $('#bAgain').onclick = startFromUI
-$('#bTitle').onclick = () => { Snd.sfx('tap'); revealTimers.forEach(clearTimeout); goTitle() }
 $('#bX').onclick = () => { Snd.sfx('tap'); postX() }
 $('#bPause').onclick = () => pauseGame(true)
 $('#bResume').onclick = () => pauseGame(false)
