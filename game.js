@@ -26,14 +26,27 @@ const RIVAL = {
 }
 
 // ---------- 状態
+// 言語: ?lang=ko などで固定して開ける。無ければ保存値、無ければ端末の言語（2026-12-02 韓国語版）。中吊り広告は開いた時の言語で作る
+const LANGS = ['ja', 'en', 'ko'], LANG_LABEL = { ja: 'JA', en: 'EN', ko: '한국' }
+const LANG0 = (() => { const q = (new URLSearchParams(location.search).get('lang') || '').slice(0, 2), v = store.get('lang', ''), n = (navigator.language || 'ja').toLowerCase(); return LANGS.includes(q) ? q : LANGS.includes(v) ? v : n.startsWith('ja') ? 'ja' : n.startsWith('ko') ? 'ko' : 'en' })()
 const S = {
-  lang: store.get('lang', (navigator.language || 'ja').toLowerCase().startsWith('ja') ? 'ja' : 'en'),
+  lang: LANG0,
   muted: store.get('mute', '0') === '1', best: Number(store.get('best', '-1')), tutSeen: store.get('tut', '0') === '1',
   view: 'title', phase: 'idle', t: 0, k: 0, segT: 0, simT: 0, rng: Math.random, brng: Math.random, seed: 1, fast: false, bot: null, dbgPause: false,
   seats: [], persons: [], rivals: [], player: null, plan: null, won: 0, seatT: 0, chi: 0, laps: 0, stumbles: 0, hist: [], result: null,
   shake: 0, lurchK: 0, lurchDir: 1, dist: 0, onsets: [], tutOn: false, endT: 0, botM: {},
 }
 const T = k => D.TXT[S.lang][k] ?? k
+// 言語: ボタンで3つの一覧を開いて選ぶ。外を押すと閉じ、その1回は下に通さない（2026-12-02）
+const LANG_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;margin-right:4px;fill:none;stroke:currentColor;stroke-width:2;flex:none;vertical-align:middle"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>'
+function langMenu(open) { const m = document.getElementById('langMenu'), b = document.getElementById('bLang'); m.hidden = !open; b.setAttribute('aria-expanded', String(open)); if (!open) return; const r = b.getBoundingClientRect(), mh = m.offsetHeight, mw = m.offsetWidth; let top = r.bottom + 6; if (top + mh > innerHeight - 4) top = Math.max(4, r.top - mh - 6); m.style.top = Math.round(top) + 'px'; if (r.right - mw < 4) { m.style.left = Math.round(Math.max(4, r.left)) + 'px'; m.style.right = 'auto' } else { m.style.right = Math.max(4, Math.round(innerWidth - r.right)) + 'px'; m.style.left = 'auto' } }
+function langButton() { document.getElementById('bLang').innerHTML = LANG_ICON + LANG_LABEL[S.lang]; document.querySelectorAll('#langMenu [data-l]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.l === S.lang))) }
+function bindLangMenu(pick) {
+  document.getElementById('bLang').addEventListener('click', e => { e.stopPropagation(); langMenu(document.getElementById('langMenu').hidden) })
+  document.querySelectorAll('#langMenu [data-l]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); langMenu(false); pick(b.dataset.l) }))
+  const shut = e => { const m = document.getElementById('langMenu'); if (m.hidden || e.target.closest('#langMenu,#bLang')) return; if (e.type === 'click') langMenu(false); e.preventDefault(); e.stopPropagation() }
+  for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click']) document.addEventListener(ev, shut, { capture: true, passive: false })
+}
 
 // ---------- 描画の土台
 const canvas = $('#gl')
@@ -57,7 +70,7 @@ const MATS = {}
 const lam = (c, o) => { const k = c + (o ? JSON.stringify(o) : ''); return MATS[k] || (MATS[k] = new THREE.MeshLambertMaterial({ color: c, ...o })) }
 const basic = c => new THREE.MeshBasicMaterial({ color: c })
 const box = (w, h, d, m, x, y, z, parent = scene) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); parent.add(o); return o }
-const GFONT = '"Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif'
+const GFONT = '"Hiragino Sans","Yu Gothic","Noto Sans JP","Apple SD Gothic Neo","Malgun Gothic",sans-serif'
 
 // ---------- 車内
 const car = new THREE.Group(); scene.add(car)
@@ -125,7 +138,7 @@ function adTex(lines, bg, fg, accent) {
     x.fillStyle = fg; x.textAlign = 'left'; x.font = `900 30px ${GFONT}`; x.fillText(lines[0], 32, 52); x.font = `700 20px ${GFONT}`; x.fillText(lines[1], 32, 90)
   })
 }
-const ads = [[-2.3, ['ねむけ吹っとぶ', 'ガム 100円'], '#fff4c8', '#3a2a10', '#e0483a'], [2.3, ['肩こりさよなら', '湿布 まとめ買い'], '#dff1ff', '#16324a', '#2f8f6a']]
+const ads = LANG0 === 'ko' ? [[-2.3, ['졸음이 싹', '껌 100엔'], '#fff4c8', '#3a2a10', '#e0483a'], [2.3, ['어깨 결림 안녕', '파스 묶음 할인'], '#dff1ff', '#16324a', '#2f8f6a']] : [[-2.3, ['ねむけ吹っとぶ', 'ガム 100円'], '#fff4c8', '#3a2a10', '#e0483a'], [2.3, ['肩こりさよなら', '湿布 まとめ買い'], '#dff1ff', '#16324a', '#2f8f6a']]
 for (const [x, l, bg, fg, ac] of ads) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.62), new THREE.MeshBasicMaterial({ map: adTex(l, bg, fg, ac) })); m.position.set(x, 2.6, -1.49); car.add(m) }
 
 // ---------- 窓の外（遠景・近景・ホーム）
@@ -694,12 +707,13 @@ function show(id) { for (const v of document.querySelectorAll('main.view')) v.hi
 function applyLang() {
   document.documentElement.lang = S.lang
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = T(el.dataset.t)
-  $('#bLang').textContent = S.lang === 'ja' ? 'EN' : 'JA'
+  langButton()
+  if (S.lang === 'ko' && document.fonts && document.fonts.load) ['400 20px "Black Han Sans"', '900 20px "Gothic A1"'].forEach(f => document.fonts.load(f, '가').catch(() => {}))
   $('#bX').setAttribute('aria-label', T('post'))
   $('#ctrlLine').textContent = isTouch ? T('ctrlTouch') : T('ctrlPc')
   $('#tutTxt').textContent = isTouch ? T('tutTouch') : T('tutPc')
   $('#hSeatsL').textContent = T('seated'); $('#hStandL').textContent = T('standing') + (S.lang === 'ja' ? '' : '')
-  document.title = S.lang === 'ja' ? '座席ハンター | SEAT HUNTER' : 'SEAT HUNTER'
+  document.title = S.lang === 'ja' ? '座席ハンター | SEAT HUNTER' : S.lang === 'ko' ? '좌석 헌터 | SEAT HUNTER' : 'SEAT HUNTER'
   const bl = $('#bestLine'); bl.hidden = !(S.best >= 0); if (S.best >= 0) bl.textContent = `${T('best')}  ${S.best} / 5`
   if (S.view === 'result' && S.result) fillResult(true)
   if (S.k !== undefined && S.seats.length) drawPlatform(D.STATIONS[S.k || 0][S.lang])
@@ -792,7 +806,7 @@ function fillResult(instant) {
   const now = new Date(), pad = n => String(n).padStart(2, '0')
   $('#tkDate').textContent = `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())}`
   const row = $('#rSeatRow'); row.innerHTML = ''; for (let i = 0; i < 5; i++) { const s = document.createElement('i'); if (R.hist[i] === 'won') s.className = 'on'; row.appendChild(s) }
-  $('#rSeats').innerHTML = `${R.seats}<small>/ 5${S.lang === 'ja' ? ' 回' : ''}</small>`
+  $('#rSeats').innerHTML = `${R.seats}<small>/ 5${S.lang === 'ja' ? ' 回' : S.lang === 'ko' ? '번' : ''}</small>`
   $('#rStand').innerHTML = `${R.stand.toFixed(1)}<small>${T('sec')}</small>`
   $('#rChi').innerHTML = `${R.chi}<small>${T('times')}</small>`
   $('#rLine').textContent = tier.line[S.lang]
@@ -825,12 +839,12 @@ async function makeCard() {
   x.fillStyle = '#1c2b3a'; x.fillRect(0, 0, 1080, 1350)
   x.drawImage(renderer.domElement, 0, 0, 1080, 760)
   camera.position.copy(cp); camera.quaternion.copy(cq); camera.fov = fov; renderer.setPixelRatio(pr); resize()
-  try { await Promise.all(['56px "Dela Gothic One"', '30px "DotGothic16"', '900 30px "M PLUS Rounded 1c"'].map(f => document.fonts.load(f))); await document.fonts.ready } catch (e) {}
+  try { await Promise.all(['56px "Dela Gothic One"', '30px "DotGothic16"', '900 30px "M PLUS Rounded 1c"', ...(S.lang === 'ko' ? ['56px "Black Han Sans"', '900 30px "Gothic A1"', '700 30px "Nanum Gothic Coding"'] : [])].map(f => document.fonts.load(f, S.lang === 'ko' ? '가나다' : undefined))); await document.fonts.ready } catch (e) {}
   const g = x.createLinearGradient(0, 0, 0, 760); g.addColorStop(0, 'rgba(28,43,58,.92)'); g.addColorStop(0.2, 'rgba(28,43,58,0)'); g.addColorStop(0.82, 'rgba(28,43,58,0)'); g.addColorStop(1, 'rgba(28,43,58,1)'); x.fillStyle = g; x.fillRect(0, 0, 1080, 760)
   // LED の帯とタイトル
   x.fillStyle = '#121417'; x.beginPath(); x.roundRect(48, 40, 520, 64, 10); x.fill(); x.strokeStyle = '#3a3f46'; x.lineWidth = 5; x.stroke()
-  x.fillStyle = '#ff9b2f'; x.font = "34px 'DotGothic16',monospace"; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(T('cardSub'), 70, 74, 480); x.textBaseline = 'alphabetic'
-  x.font = "84px 'Dela Gothic One',sans-serif"; x.lineJoin = 'round'; x.lineWidth = 14; x.strokeStyle = '#1b5a41'; x.fillStyle = '#fff'
+  x.fillStyle = '#ff9b2f'; x.font = "34px 'DotGothic16','Nanum Gothic Coding',monospace"; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(T('cardSub'), 70, 74, 480); x.textBaseline = 'alphabetic'
+  x.font = "84px 'Dela Gothic One','Black Han Sans',sans-serif"; x.lineJoin = 'round'; x.lineWidth = 14; x.strokeStyle = '#1b5a41'; x.fillStyle = '#fff'
   x.strokeText(T('cardTitle'), 48, 196, 700); x.fillText(T('cardTitle'), 48, 196, 700)
   // 主人公の顔（大きく）
   drawHead(x, R.seats >= 4 ? 'bliss' : R.seats >= 2 ? 'happy' : R.tier === 'lap' ? 'shock' : R.seats === 1 ? 'dead' : 'cry', 900, 150, 0.95)
@@ -843,24 +857,24 @@ async function makeCard() {
   x.fillStyle = '#1c2b3a'; for (const yy of [TY + TH * 0.3, TY + TH * 0.62]) { x.beginPath(); x.arc(TX + TW, yy, 18, 0, 7); x.fill() }
   x.fillStyle = '#1a1e24'; x.textAlign = 'left'
   const rowY = [TY + 92, TY + 238, TY + 385]
-  x.font = "900 34px 'M PLUS Rounded 1c',sans-serif"; x.fillStyle = '#55524a'; x.fillText(T('resSeats'), TX + 70, rowY[0])
-  x.font = "110px 'Dela Gothic One',sans-serif"; x.fillStyle = '#1a1e24'; x.textAlign = 'right'; x.fillText(`${R.seats}`, TX + 470, rowY[0] + 30); x.font = "900 40px 'M PLUS Rounded 1c',sans-serif"; x.textAlign = 'left'; x.fillText(ja ? '/ 5 回' : '/ 5', TX + 484, rowY[0] + 28)
+  x.font = "900 34px 'M PLUS Rounded 1c','Gothic A1',sans-serif"; x.fillStyle = '#55524a'; x.fillText(T('resSeats'), TX + 70, rowY[0])
+  x.font = "110px 'Dela Gothic One','Black Han Sans',sans-serif"; x.fillStyle = '#1a1e24'; x.textAlign = 'right'; x.fillText(`${R.seats}`, TX + 470, rowY[0] + 30); x.font = "900 40px 'M PLUS Rounded 1c','Gothic A1',sans-serif"; x.textAlign = 'left'; x.fillText(ja ? '/ 5 回' : S.lang === 'ko' ? '/ 5번' : '/ 5', TX + 484, rowY[0] + 28)
   for (let i = 0; i < 5; i++) { x.fillStyle = R.hist[i] === 'won' ? '#2f8f6a' : '#d9d1bf'; x.beginPath(); x.roundRect(TX + 70 + i * 120, rowY[0] + 62, 104, 34, [10, 10, 5, 5]); x.fill() }
-  x.font = "900 34px 'M PLUS Rounded 1c',sans-serif"; x.fillStyle = '#55524a'; x.fillText(T('resStand'), TX + 70, rowY[1])
-  x.font = "76px 'Dela Gothic One',sans-serif"; x.fillStyle = '#1a1e24'; x.textAlign = 'left'; x.fillText(R.stand.toFixed(1), TX + 70, rowY[1] + 92); const sw = x.measureText(R.stand.toFixed(1)).width; x.font = "900 36px 'M PLUS Rounded 1c',sans-serif"; x.fillText(T('sec'), TX + 84 + sw, rowY[1] + 90)
-  x.font = "900 30px 'M PLUS Rounded 1c',sans-serif"; x.fillStyle = '#55524a'; x.fillText(`${T('resChi')}  ${R.chi}${T('times')}`, TX + 70, rowY[2]); if (R.laps) x.fillText(`${T('resLap')}  ${R.laps}${T('times')}`, TX + 470, rowY[2])
-  x.font = "900 30px 'M PLUS Rounded 1c',sans-serif"; x.fillStyle = '#7d7a72'; x.textAlign = 'center'; x.fillText(tier.line[S.lang], TX + TW / 2, TY + TH - 36, TW - 100)
+  x.font = "900 34px 'M PLUS Rounded 1c','Gothic A1',sans-serif"; x.fillStyle = '#55524a'; x.fillText(T('resStand'), TX + 70, rowY[1])
+  x.font = "76px 'Dela Gothic One','Black Han Sans',sans-serif"; x.fillStyle = '#1a1e24'; x.textAlign = 'left'; x.fillText(R.stand.toFixed(1), TX + 70, rowY[1] + 92); const sw = x.measureText(R.stand.toFixed(1)).width; x.font = "900 36px 'M PLUS Rounded 1c','Gothic A1',sans-serif"; x.fillText(T('sec'), TX + 84 + sw, rowY[1] + 90)
+  x.font = "900 30px 'M PLUS Rounded 1c','Gothic A1',sans-serif"; x.fillStyle = '#55524a'; x.fillText(`${T('resChi')}  ${R.chi}${T('times')}`, TX + 70, rowY[2]); if (R.laps) x.fillText(`${T('resLap')}  ${R.laps}${T('times')}`, TX + 470, rowY[2])
+  x.font = "900 30px 'M PLUS Rounded 1c','Gothic A1',sans-serif"; x.fillStyle = '#7d7a72'; x.textAlign = 'center'; x.fillText(tier.line[S.lang], TX + TW / 2, TY + TH - 36, TW - 100)
   x.restore()
   // ハンコ（称号）
   x.save(); x.translate(800, 1060); x.rotate(-0.16)
-  let fs = 66; x.font = `${fs}px 'Dela Gothic One',sans-serif`; const name = tier[S.lang]
-  while (x.measureText(name).width > 330 && fs > 30) { fs -= 4; x.font = `${fs}px 'Dela Gothic One',sans-serif` }
+  let fs = 66; x.font = `${fs}px 'Dela Gothic One','Black Han Sans',sans-serif`; const name = tier[S.lang]
+  while (x.measureText(name).width > 330 && fs > 30) { fs -= 4; x.font = `${fs}px 'Dela Gothic One','Black Han Sans',sans-serif` }
   const tw = x.measureText(name).width + 70
   x.fillStyle = 'rgba(251,247,238,.92)'; x.beginPath(); x.roundRect(-tw / 2, -92, tw, 146, 22); x.fill()
   x.strokeStyle = tier.color; x.lineWidth = 11; x.beginPath(); x.roundRect(-tw / 2 + 10, -82, tw - 20, 126, 16); x.stroke()
-  x.fillStyle = tier.color; x.textAlign = 'center'; x.font = "900 24px 'M PLUS Rounded 1c',sans-serif"; x.fillText('TITLE', 0, -46)
-  x.font = `${fs}px 'Dela Gothic One',sans-serif`; x.fillText(name, 0, 22); x.restore()
-  x.textAlign = 'center'; x.font = "800 26px 'M PLUS Rounded 1c',sans-serif"; x.fillStyle = '#c8d6e0'; x.fillText('tom3games.github.io/seat-hunter', 540, 1318)
+  x.fillStyle = tier.color; x.textAlign = 'center'; x.font = "900 24px 'M PLUS Rounded 1c','Gothic A1',sans-serif"; x.fillText('TITLE', 0, -46)
+  x.font = `${fs}px 'Dela Gothic One','Black Han Sans',sans-serif`; x.fillText(name, 0, 22); x.restore()
+  x.textAlign = 'center'; x.font = "800 26px 'M PLUS Rounded 1c','Gothic A1',sans-serif"; x.fillStyle = '#c8d6e0'; x.fillText('tom3games.github.io/seat-hunter', 540, 1318)
   return c
 }
 // 共有の本文（結果）。Xでポストは URL を url パラメータで渡すので本文に入れない
@@ -1096,7 +1110,7 @@ $('#bPause').onclick = () => pauseGame(true)
 $('#bResume').onclick = () => pauseGame(false)
 $('#bQuit').onclick = () => { S.view = 'title'; goTitle() }
 $('#bMute').onclick = () => { S.muted = !S.muted; store.set('mute', S.muted ? '1' : '0'); applyMute() }
-$('#bLang').onclick = () => { S.lang = S.lang === 'ja' ? 'en' : 'ja'; store.set('lang', S.lang); H.last = {}; applyLang() }
+bindLangMenu(l => { S.lang = l; store.set('lang', S.lang); H.last = {}; applyLang() })
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(true) })
 const press = (id, fn) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 120) }) }
 press('#bL', () => move(-1)); press('#bR', () => move(1)); press('#bSit', () => sit())

@@ -17,7 +17,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231c2b3a'/%3E%3Cpath d='M32 4v18' stroke='%23e8e2d0' stroke-width='5'/%3E%3Cpath d='M32 22l-12 8h24z' fill='%23e8e2d0'/%3E%3Ccircle cx='32' cy='40' r='12' fill='none' stroke='%23ffcf3a' stroke-width='6'/%3E%3Crect x='10' y='54' width='44' height='6' rx='3' fill='%232f8f6a'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=DotGothic16&family=M+PLUS+Rounded+1c:wght@500;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=DotGothic16&family=M+PLUS+Rounded+1c:wght@500;800;900&family=Black+Han+Sans&family=Gothic+A1:wght@500;800;900&family=Nanum+Gothic+Coding:wght@700&display=swap" rel="stylesheet">
 <style>
 [hidden]{display:none!important}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -220,6 +220,20 @@ html[lang=en] .logo .l2{font-size:clamp(40px,min(13vw,10vh),92px)}
 #bHow{flex:0 0 58px;width:58px;height:58px;min-height:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center}
 #bHow svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 @media (max-height:720px){#bHow{flex-basis:50px;width:50px;height:50px}}
+/* 言語は押すと3つから選ぶ（2026-12-02 本人「3つから選べる形に」）。ボタンには地球と今の言語と ▾ */
+#bLang:not([hidden]){display:inline-flex!important;align-items:center;justify-content:center;white-space:nowrap;width:auto!important;min-width:44px;padding-left:8px!important;padding-right:8px!important}
+#bLang::after{content:'';display:inline-block;margin-left:5px;border:4px solid transparent;border-top:5px solid currentColor;border-bottom:0;opacity:.8;vertical-align:middle}
+/* 遊んでいる間（一時停止ボタンが出ている間）は言語ボタンを隠す。地球つきで幅が広がり、上の表示とぶつかるため */
+#corner:has(#bPause:not([hidden])) #bLang{display:none!important}
+#langMenu{position:fixed;top:56px;right:8px;z-index:9999;display:flex;flex-direction:column;min-width:132px;background:rgba(16,16,18,.96);border:1px solid rgba(255,255,255,.25);border-radius:10px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#langMenu[hidden]{display:none!important}
+#langMenu button{height:44px;margin:0;padding:0 16px;text-align:left;font-weight:700;font-size:15px;line-height:1;color:#f4f4f2;background:none;border:0;border-radius:0;box-shadow:none;font-family:'Zen Kaku Gothic New','Gothic A1','Hiragino Sans','Apple SD Gothic Neo',sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#langMenu button+button{border-top:1px solid rgba(255,255,255,.12)}
+#langMenu button[aria-checked="true"]{background:rgba(255,255,255,.14)}
+#langMenu button[aria-checked="true"]::before{content:'';display:inline-block;width:6px;height:6px;margin:0 10px 2px -6px;border-radius:50%;background:currentColor}
+/* 韓国語: 日本語のフォントにハングルが無いので、韓国語のフォントを先に（2026-12-02） */
+:root:lang(ko){--disp:'Black Han Sans','Apple SD Gothic Neo',sans-serif;--dot:'DotGothic16','Nanum Gothic Coding',monospace}
+html:lang(ko),html:lang(ko) body{font-family:'Gothic A1','Apple SD Gothic Neo','Malgun Gothic',sans-serif;word-break:keep-all}
 </style>
 </head>
 <body>
@@ -228,7 +242,7 @@ html[lang=en] .logo .l2{font-size:clamp(40px,min(13vw,10vh),92px)}
 <div id="corner">
   <button id="bPause" hidden aria-label="pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
   <button id="bMute" aria-label="mute"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9l5 6M21 9l-5 6" style="display:none"/></svg></button>
-  <button id="bLang" aria-label="language">EN</button>
+  <button id="bLang" aria-label="Language" aria-haspopup="true" aria-expanded="false">EN</button>
 </div>
 
 <!-- タイトル -->
@@ -331,6 +345,7 @@ html[lang=en] .logo .l2{font-size:clamp(40px,min(13vw,10vh),92px)}
   </div>
 </main>
 
+<div id="langMenu" role="menu" hidden><button type="button" role="menuitemradio" data-l="ja">日本語</button><button type="button" role="menuitemradio" data-l="en">English</button><button type="button" role="menuitemradio" data-l="ko">한국어</button></div>
 <script>
 (function(){
   var opt={passive:false};
@@ -354,10 +369,11 @@ html[lang=en] .logo .l2{font-size:clamp(40px,min(13vw,10vh),92px)}
   },8000);
 })();
 </script>
-<script src="data.js?v=3"></script>
+<script src="data.js?v=8"></script>
+<script src="ko.js?v=8"></script>
 <script src="snd.js?v=3"></script>
-<script type="module" src="game.js?v=7"></script>
-<script src="support.js?v=7" data-ja="座布団" data-en="a seat cushion"></script>
+<script type="module" src="game.js?v=8"></script>
+<script src="support.js?v=8" data-ja="座布団" data-en="a seat cushion" data-ko="방석"></script>
 <script>(function(){var b=document.getElementById("bHow");if(!b)return;function f(){b.setAttribute("aria-label",/^en/.test(document.documentElement.lang)?"How to play":"遊び方")}f();new MutationObserver(f).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]})})()</script>
 </body>
 </html>
